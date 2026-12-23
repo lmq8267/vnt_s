@@ -19,6 +19,53 @@ mod vo;
 
 include!(concat!(env!("OUT_DIR"), "/generated.rs"));
 
+fn hex_value(b: u8) -> Option<u8> {
+    match b {
+        b'0'..=b'9' => Some(b - b'0'),
+        b'a'..=b'f' => Some(b - b'a' + 10),
+        b'A'..=b'F' => Some(b - b'A' + 10),
+        _ => None,
+    }
+}
+
+/// 解码并规范化URL路径，避免%编码、重复斜杠和..路径绕过鉴权判断
+fn normalize_request_path(raw_path: &str) -> String {
+    let bytes = raw_path.as_bytes();
+    let mut decoded = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            if let (Some(high), Some(low)) = (hex_value(bytes[i + 1]), hex_value(bytes[i + 2])) {
+                decoded.push((high << 4) | low);
+                i += 3;
+                continue;
+            }
+        }
+        decoded.push(bytes[i]);
+        i += 1;
+    }
+    let decoded = String::from_utf8_lossy(&decoded);
+    let mut segments: Vec<&str> = Vec::new();
+    for segment in decoded.split('/') {
+        match segment {
+            "" | "." => {}
+            ".." => {
+                segments.pop();
+            }
+            _ => segments.push(segment),
+        }
+    }
+    if segments.is_empty() {
+        return "/".to_string();
+    }
+    let mut path = String::new();
+    for segment in segments {
+        path.push('/');
+        path.push_str(segment);
+    }
+    path
+}
+
 #[post("/api/login")]
 async fn login(service: Data<VntsWebService>, data: web::Json<LoginData>) -> HttpResponse {
     match service.login(data.0).await {
@@ -88,8 +135,10 @@ pub async fn start(
         App::new()
             .app_data(Data::new(web_service.clone()))
             .wrap_fn(|request, srv| {
-                let path = request.path();
-                if path == "/api/login" || !path.contains("/api/") {
+                let path = normalize_request_path(request.path());
+                let is_public = path == "/api/login";
+                let is_api = path == "/api" || path.starts_with("/api/");
+                if is_public || !is_api {
                     return srv.call(request);
                 }
                 let service: &Data<VntsWebService> = request.app_data().unwrap();
