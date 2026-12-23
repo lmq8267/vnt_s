@@ -1,3 +1,4 @@
+use crate::core::server::stun;
 use crate::core::server::wire_guard::WireGuardGroup;
 use crate::core::service::PacketHandler;
 use crate::core::store::cache::VntContext;
@@ -22,6 +23,15 @@ pub async fn start(main_udp: Arc<UdpSocket>, handler: PacketHandler, mut wg: Wir
                     continue;
                 }
                 let buf = buf[..len].to_vec();
+                // STUN必须先于vnt协议和wg握手处理，避免STUN请求被注册流程或wg误判
+                if stun::maybe_stun(&buf) {
+                    if let Some(rs) = stun::handle(&buf, addr) {
+                        if let Err(e) = main_udp.send_to(&rs, addr).await {
+                            log::error!("stun响应发送失败 {:?} {}: {:?}", e, addr, len);
+                        }
+                    }
+                    continue;
+                }
                 if WireGuardGroup::maybe_wg(&buf) {
                     // 可能是wg协议
                     wg.handle(buf, addr);

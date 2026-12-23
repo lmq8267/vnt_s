@@ -10,6 +10,7 @@ use crate::core::service::PacketHandler;
 use crate::core::store::cache::AppCache;
 use crate::ConfigInfo;
 
+mod stun;
 mod tcp;
 mod udp;
 #[cfg(feature = "web")]

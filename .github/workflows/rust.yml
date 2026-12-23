@@ -55,10 +55,10 @@ jobs:
             OS: ubuntu-latest
             FEATURES: normal,web
           - TARGET: x86_64-apple-darwin # tested on a mac, is not properly signed so there are security warnings
-            OS: macos-latest
+            OS: macos-15-intel
             FEATURES: ring-cipher,web
           - TARGET: aarch64-apple-darwin # tested on a mac, is not properly signed so there are security warnings
-            OS: macos-latest
+            OS: macos-15-intel
             FEATURES: ring-cipher,web
           - TARGET: i686-pc-windows-msvc # tested on a windows machine
             OS: windows-latest

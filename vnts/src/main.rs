@@ -29,6 +29,7 @@ const NETMASK: Ipv4Addr = Ipv4Addr::new(255, 255, 255, 0);
 
 /// vnt服务端,
 /// 默认情况服务日志输出在 './log/'下,可通过编写'./log/log4rs.yaml'文件自定义日志配置
+/// UDP服务端口同时提供STUN服务(Binding Request/Response)，客户端可直接将该端口作为stun服务器使用
 #[derive(Parser, Debug, Clone)]
 #[command(version)]
 pub struct StartArgs {

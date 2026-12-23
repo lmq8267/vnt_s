@@ -23,7 +23,9 @@ jobs:
       - name: 安装编译环境
         run: |
           sudo apt-get update
-          sudo apt-get install -y qemu qemu-user-static binfmt-support build-essential
+          sudo apt-get install -y qemu-user binfmt-support build-essential
+          # Ubuntu 26.04中qemu-user-static是虚拟包，由qemu-user-binfmt提供
+          sudo apt-get install -y qemu-user-static || sudo apt-get install -y qemu-user-binfmt
           rustup target add x86_64-unknown-freebsd
           sed -i 's/const CLOCK_ID: ClockId = ClockId::CLOCK_BOOTTIME;/const CLOCK_ID: ClockId = ClockId::CLOCK_MONOTONIC;/g' ./lib/boringtun/src/sleepyinstant/unix.rs
       - name: 安装 cross

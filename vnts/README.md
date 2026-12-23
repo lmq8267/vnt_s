@@ -26,6 +26,8 @@ Options:
 4. 客户端的密码用于加密客户端之间传输的数据
 5. 默认情况服务日志输出在 './log/'下,可通过编写'
    ./log/log4rs.yaml'文件自定义日志配置,参考[log4rs](https://github.com/estk/log4rs)
+6. UDP服务端口同时提供STUN服务，支持STUN Binding请求并返回客户端来源地址，可直接作为stun服务器使用
+   ，例如 `-e 服务器地址:29872`(客户端也会自动把 `-s` 解析得到的最终服务地址追加到stun列表)
 
 ## 编译
 
@@ -38,26 +40,3 @@ web是可选模块，如需编译则使用 cargo build --features web
 
 ```
 
-## 环境变量映射表
-将 vnts 参数转换为环境变量（全部大写，前缀 VNT_）：
-
-参数	环境变量名	示例值
--p/--port	VNT_PORT	29872
-
--w/--white-token	VNT_WHITE_TOKEN	mysecrettoken
-
--g/--gateway	VNT_GATEWAY	10.10.0.1
-
--m/--netmask	VNT_NETMASK	255.255.255.0
-
--f/--finger	VNT_FINGER	true
-
--l/--log-path	VNT_LOG_PATH	/var/log/vnt.log
-
--P/--web-port	VNT_WEB_PORT	29870
-
--U/--username	VNT_USERNAME	admin
-
--W/--password	VNT_PASSWORD	securepass123
-
---wg	VNT_WG_SECRET_KEY	base64_encoded_key

@@ -81,11 +81,12 @@ jobs:
             FEATURES: ring-cipher,web
 
           - TARGET: x86_64-apple-darwin
-            OS: macos-latest
+            # macos-latest已指向arm64，使用Intel runner避免arm64队列等待
+            OS: macos-15-intel
             FEATURES: ring-cipher,web
 
           - TARGET: aarch64-apple-darwin
-            OS: macos-latest
+            OS: macos-15-intel
             FEATURES: ring-cipher,web
 
     runs-on: ${{ matrix.OS }}
@@ -145,6 +146,8 @@ jobs:
               sudo systemsetup -settimezone Asia/Shanghai || true
           fi
 
+          # macOS/新runner上安装rustup后可能没有 ~/.cargo 目录，先创建再写入配置
+          mkdir -p ~/.cargo
           cat >> ~/.cargo/config <<EOF
           [target.x86_64-unknown-linux-musl]
           linker = "x86_64-linux-musl-gcc"
@@ -210,14 +213,16 @@ jobs:
         shell: bash
         run: |
           sudo apt-get update
-          sudo apt-get install -y qemu-user qemu-user-static binfmt-support build-essential
+          sudo apt-get install -y qemu-user binfmt-support build-essential
+          # Ubuntu 26.04中qemu-user-static是虚拟包，由qemu-user-binfmt提供
+          sudo apt-get install -y qemu-user-static || sudo apt-get install -y qemu-user-binfmt
           cd vnts
           cargo install cross --git https://github.com/cross-rs/cross
           sed -i 's/const CLOCK_ID: ClockId = ClockId::CLOCK_BOOTTIME;/const CLOCK_ID: ClockId = ClockId::CLOCK_MONOTONIC;/g' ./lib/boringtun/src/sleepyinstant/unix.rs
           cross build --target ${{ matrix.TARGET }} --release --features $FEATURES
 
       - name: 安装UPX
-        if: ${{ matrix.TARGET != 'x86_64-unknown-freebsd' && matrix.OS != 'macos-latest' }}
+        if: ${{ matrix.TARGET != 'x86_64-unknown-freebsd' && runner.os != 'macOS' }}
         uses: crazy-max/ghaction-upx@master
         with:
           version: v4.2.4
@@ -225,7 +230,7 @@ jobs:
 
       - name: 打包压缩
         shell: bash
-        if: ${{ matrix.TARGET != 'x86_64-unknown-freebsd' && matrix.OS != 'macos-latest' }}
+        if: ${{ matrix.TARGET != 'x86_64-unknown-freebsd' && runner.os != 'macOS' }}
         run: |
           upx --lzma --best vnts/target/${{ matrix.TARGET }}/release/vnts* || true
 
@@ -252,6 +257,7 @@ jobs:
         with:
           name: vnts-${{ matrix.TARGET }}
           path: dist/*
+          retention-days: 1
 
       - name: 删除工作流
         uses: Mattraks/delete-workflow-runs@main
@@ -412,7 +418,7 @@ jobs:
           } > release_notes.md
       - name: 发布Release
         if: ${{ github.event.inputs.release_tag != '' }}
-        uses: softprops/action-gh-release@master
+        uses: lmq8267/action-gh-release@master
         with:
           tag_name: ${{ github.event.inputs.release_tag }}
           name: ${{ github.event.inputs.release_tag }}
